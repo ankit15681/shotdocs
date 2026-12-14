@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShotDocs architecture</title>
+<meta name="claude:search" content="Architecture diagrams for ShotDocs, a markdown and screenshot editor with PDF export. Hand-drawn SVG diagrams show the system overview, the React component tree, the SQLite data model, the autosave state machine, the screenshot edit sequence, the shared annotation renderer, the PDF export pipeline and page layout, plus an API reference table. Styled like a technical design doc in cream and olive.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#FAFAF9,#141512);--panel:light-dark(#F3F0E8,#1d1e1a);--card:light-dark(#FFFFFF,#24251f);
+--ink:light-dark(#1A1A1A,#EDEBE4);--muted:light-dark(#6B675F,#A7A296);--line:light-dark(#D6D0C2,#45453c);
+--olive:light-dark(#4C5D44,#AFC79F);--soft:light-dark(#E3EFD2,#2b3626);--red:light-dark(#C8382A,#F2907F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--panel);border-bottom:1px solid var(--line);padding-bottom:24px}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:700}
+.lede{font-size:18px;max-width:68ch;margin:0 0 22px;color:var(--ink)}
+.lede b{color:var(--olive)}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.2;letter-spacing:-.01em;margin:0 0 6px;font-weight:650}
+h3{font-size:18px;margin:28px 0 6px;font-weight:600}
+section{border-bottom:1px solid var(--line)}
+section p{max-width:72ch;margin:0 0 18px;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:12px 0 0;margin-top:6px}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+nav a:hover,nav a:focus-visible{border-color:var(--olive);outline:none}
+figure{margin:0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll>svg{display:block;width:100%;min-width:820px;height:auto}
+figcaption{font-size:15px;color:var(--muted);max-width:80ch;margin-top:12px}
+figcaption b{color:var(--ink);font-weight:600}
+code{font-family:'Geist Mono',ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:26px 0 0;padding:0;list-style:none}
+.ideas li{border-top:2px solid var(--olive);padding-top:10px;font-size:15px;color:var(--muted)}
+.ideas strong{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td:first-child{font-family:'Geist Mono',monospace;font-size:12.5px;color:var(--olive);font-weight:500;white-space:nowrap}
+td:nth-child(2){font-family:'Geist Mono',monospace;font-size:13px}
+footer{color:var(--muted);font-size:14px}
+/* diagram parts (styled from the page, not inside the SVG) */
+svg text{font-family:Geist,system-ui,sans-serif}
+.c{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.b{fill:var(--card);stroke:var(--line);stroke-width:1.2}
+.h{fill:var(--soft);stroke:var(--olive);stroke-width:1.5}
+.rb{fill:var(--card);stroke:var(--red);stroke-width:1.5}
+.n{fill:var(--ink);font-size:14px;font-weight:600}
+.d{fill:var(--muted);font-size:12.5px}
+.k{fill:var(--muted);font-size:12.5px;font-weight:600}
+.a{fill:var(--muted);font-size:12px}
+.ar{fill:var(--red);font-size:12px}
+.o{fill:var(--olive);font-size:12.5px;font-weight:600}
+.m{font-family:'Geist Mono',ui-monospace,monospace!important;font-size:12px}
+.l{stroke:var(--ink);stroke-width:1.3;fill:none}
+.lr{stroke:var(--red);stroke-width:1.3;fill:none}
+.ld{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5 4}
+.sep{stroke:var(--line);stroke-width:1}
+.ink{fill:var(--ink)}.ol{fill:var(--olive)}.tx{fill:var(--muted);opacity:.45}
+.pg{fill:var(--card);stroke:var(--line);stroke-width:1.4}
+.fig{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.ghost{fill:none;stroke:var(--red);stroke-width:1.3;stroke-dasharray:4 3}
+.mk{fill:var(--ink)}.mkm{fill:var(--muted)}.mkr{fill:var(--red)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;color:var(--muted);font-family:Geist,sans-serif;font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>ShotDocs architecture</h1>
+<p class="lede">One Node process and one React page. The browser reaches the server only through <b>lib/api.ts</b> and <b>lib/server-events.ts</b>. The server keeps markdown in SQLite and images as <b>immutable revisions</b>, and renders PDFs in <b>one shared headless Chrome</b>.</p>
+
+<figure id="overview">
+<div class="scroll">
+<svg viewBox="0 0 1100 600" role="img" aria-label="System overview: the browser talks to one Express process over HTTP and server-sent events; the process holds routes, stores, the image renderer, the export queue and a headless Chrome, and writes to a data folder with SQLite, images, cache and exports.">
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="c" x="20" y="30" width="300" height="490" rx="14"/><text class="k" x="36" y="56">Browser · React 19 + Tiptap 3</text>
+<rect class="c" x="380" y="30" width="440" height="490" rx="14"/><text class="k" x="396" y="56">Node 24 process · Express 5</text>
+<rect class="c" x="860" y="30" width="220" height="490" rx="14"/><text class="k" x="876" y="56">./data on disk</text>
+
+<rect class="h" x="36" y="80" width="268" height="46" rx="8"/><text class="n" x="50" y="99">lib/api · server-events</text><text class="d" x="50" y="116">fetch · uploads · one EventSource</text>
+<rect class="b" x="56" y="150" width="248" height="46" rx="8"/><text class="n" x="70" y="169">App.tsx</text><text class="d" x="70" y="186">sidebar · routing · file drop</text>
+<rect class="b" x="56" y="210" width="248" height="46" rx="8"/><text class="n" x="70" y="229">DocScreen</text><text class="d" x="70" y="246">Tiptap editor + useDocSync</text>
+<rect class="b" x="56" y="270" width="248" height="46" rx="8"/><text class="n" x="70" y="289">ShotNodeView</text><text class="d" x="70" y="306">an image block in the doc</text>
+<rect class="b" x="56" y="330" width="248" height="46" rx="8"/><text class="n" x="70" y="349">ShotEditor</text><text class="d" x="70" y="366">SVG canvas, undo/redo</text>
+<rect class="b" x="56" y="390" width="248" height="46" rx="8"/><text class="n" x="70" y="409">HistoryView</text><text class="d" x="70" y="426">versions, restore</text>
+<rect class="b" x="56" y="450" width="248" height="46" rx="8"/><text class="n" x="70" y="469">ExportsPanel</text><text class="d" x="70" y="486">live export jobs</text>
+<line class="l" x1="46" y1="473" x2="46" y2="129" marker-end="url(#m1)"/>
+<path class="l" d="M46 173H56M46 233H56M46 293H56M46 353H56M46 413H56M46 473H56"/>
+
+<line class="l" x1="304" y1="96" x2="397" y2="96" marker-end="url(#m1)"/><text class="a" x="351" y="88" text-anchor="middle">HTTP</text>
+<line class="l" x1="400" y1="114" x2="307" y2="114" marker-end="url(#m1)"/><text class="a" x="351" y="132" text-anchor="middle">SSE events</text>
+
+<rect class="b" x="400" y="80" width="130" height="406" rx="8"/><text class="n" x="414" y="102">routes → ctrl</text>
+<text class="d m" x="414" y="130">/api/docs</text><text class="d m" x="414" y="152">/api/images</text><text class="d m" x="414" y="174">/api/import</text><text class="d m" x="414" y="196">/api/exports</text><text class="d m" x="414" y="218">/api/events</text><text class="d m" x="414" y="240">/internal/print</text>
+
+<rect class="b" x="570" y="80" width="230" height="46" rx="8"/><text class="n" x="584" y="99">document · version model</text><text class="d" x="584" y="116">docs, history, rev check</text>
+<rect class="b" x="570" y="140" width="230" height="46" rx="8"/><text class="n" x="584" y="159">image model + storage</text><text class="d" x="584" y="176">originals, revisions</text>
+<rect class="b" x="570" y="200" width="230" height="46" rx="8"/><text class="n" x="584" y="219">import.service</text><text class="d" x="584" y="236">.md + files → document</text>
+<rect class="b" x="570" y="260" width="230" height="46" rx="8"/><text class="n" x="584" y="279">image-render.service</text><text class="d" x="584" y="296">sharp: blur, crop, resize</text>
+<rect class="b" x="570" y="320" width="230" height="46" rx="8"/><text class="n" x="584" y="339">events.service</text><text class="d" x="584" y="356">SSE broadcast hub</text>
+<rect class="h" x="570" y="380" width="230" height="46" rx="8"/><text class="n" x="584" y="399">services/export/queue</text><text class="d" x="584" y="416">3 at a time · dedupe · retry</text>
+<rect class="b" x="570" y="440" width="230" height="46" rx="8"/><text class="n" x="584" y="459">headless Chrome</text><text class="d" x="584" y="476">loads /internal/print/:token</text>
+<path class="l" d="M530 103H567" marker-end="url(#m1)"/><path class="l" d="M530 163H567" marker-end="url(#m1)"/><path class="l" d="M530 223H567" marker-end="url(#m1)"/><path class="l" d="M530 283H567" marker-end="url(#m1)"/><path class="l" d="M530 343H567" marker-end="url(#m1)"/><path class="l" d="M530 403H567" marker-end="url(#m1)"/>
+<path class="l" d="M570 463H533" marker-end="url(#m1)"/>
+<path class="l" d="M685 426V437" marker-end="url(#m1)"/>
+<path class="l" d="M780 380V369" marker-end="url(#m1)"/>
+
+<rect class="b" x="876" y="80" width="188" height="106" rx="8"/><text class="n m" x="890" y="102">shotdocs.db</text><text class="d" x="890" y="121">SQLite, WAL</text><text class="d" x="890" y="141">documents · versions</text><text class="d" x="890" y="160">images · image_revisions</text>
+<rect class="b" x="876" y="200" width="188" height="106" rx="8"/><text class="n m" x="890" y="222">images/</text><text class="d" x="890" y="240">originals, by sha256</text><text class="n m" x="890" y="268">cache/</text><text class="d" x="890" y="286">baked sizes, per revision</text>
+<rect class="b" x="876" y="380" width="188" height="46" rx="8"/><text class="n m" x="890" y="399">exports/</text><text class="d m" x="890" y="416">&lt;sha256&gt;.pdf</text>
+<path class="l" d="M800 103H873" marker-end="url(#m1)"/><path class="l" d="M800 163H873" marker-end="url(#m1)"/>
+<path class="l" d="M800 176H838V228H873" marker-end="url(#m1)"/>
+<path class="l" d="M800 283H873" marker-end="url(#m1)"/>
+<path class="l" d="M800 403H873" marker-end="url(#m1)"/>
+
+<path class="ld" d="M170 520V546M600 520V546"/>
+<rect class="h" x="20" y="546" width="800" height="40" rx="10"/><text class="n" x="36" y="571">packages/shared</text><text class="d" x="168" y="571">types · geometry · annotationSvgElements(), imported by both the browser and the server</text>
+</svg>
+</div>
+<figcaption><b>The whole system.</b> Every component calls the server through <code>lib/api.ts</code>, and server events come back over one EventSource in <code>lib/server-events.ts</code>. <code>routes/</code> maps each URL to a thin controller in <code>controllers/</code>, which calls a model (database) or a service (export, images, import, events). Export progress goes out through <code>events.service</code>. The export queue drives a single Chrome, and that Chrome loads the print page back from this same server. Everything persistent sits in <code>./data</code>.</figcaption>
+</figure>
+
+<ul class="ideas">
+<li><strong>Markdown is what's stored</strong>The editor is a view of it: parsed on load, serialized on every save.</li>
+<li><strong>An image edit is data</strong>Each save is a new immutable revision. The markdown points at one revision.</li>
+<li><strong>One annotation renderer</strong>The editor, the document and the PDF all draw from the same function.</li>
+</ul>
+
+<nav aria-label="Sections"><a href="#frontend">Frontend</a><a href="#data">Data model</a><a href="#saving">Saving</a><a href="#shots">Screenshots</a><a href="#export">PDF export</a><a href="#pages">Page layout</a><a href="#api">API</a></nav>
+</div>
+</header>
+
+<section class="band" id="frontend">
+<div class="wrap">
+<h2>DocScreen owns the open document, and every image is a Tiptap node</h2>
+<p>App holds the shell. Everything about the open document (saving, menus, history, the screenshot editor) hangs off DocScreen.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 500" role="img" aria-label="Frontend component tree: App contains Sidebar, ImportDialog, DocScreen, ExportsPanel and Toast; DocScreen contains useDocSync, Menus, the Tiptap editor, HistoryView and ShotEditor; the editor's extensions include StarterKit, tables and tasks, Markdown and the Shot node, which renders ShotNodeView and ShotPreview.">
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="m2d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="h" x="460" y="20" width="180" height="46" rx="8"/><text class="n" x="474" y="39">App.tsx</text><text class="d" x="474" y="56">shell, route /d/:id</text>
+<path class="l" d="M550 66V92M150 92H950"/>
+<path class="l" d="M150 92V117" marker-end="url(#m2)"/><path class="l" d="M350 92V117" marker-end="url(#m2)"/><path class="l" d="M550 92V117" marker-end="url(#m2)"/><path class="l" d="M750 92V117" marker-end="url(#m2)"/><path class="l" d="M950 92V117" marker-end="url(#m2)"/>
+<rect class="b" x="60" y="120" width="180" height="46" rx="8"/><text class="n" x="74" y="139">Sidebar</text><text class="d" x="74" y="156">list · search · new</text>
+<rect class="b" x="260" y="120" width="180" height="46" rx="8"/><text class="n" x="274" y="139">ImportDialog</text><text class="d" x="274" y="156">match links to files</text>
+<rect class="h" x="460" y="120" width="180" height="46" rx="8"/><text class="n" x="474" y="139">DocScreen</text><text class="d" x="474" y="156">one open document</text>
+<rect class="b" x="660" y="120" width="180" height="46" rx="8"/><text class="n" x="674" y="139">ExportsPanel</text><text class="d" x="674" y="156">jobs from SSE</text>
+<rect class="b" x="860" y="120" width="180" height="46" rx="8"/><text class="n" x="874" y="139">Toast</text><text class="d" x="874" y="156">short notices</text>
+
+<path class="l" d="M550 166V192M150 192H950"/>
+<path class="l" d="M150 192V217" marker-end="url(#m2)"/><path class="l" d="M350 192V217" marker-end="url(#m2)"/><path class="l" d="M550 192V217" marker-end="url(#m2)"/><path class="l" d="M750 192V217" marker-end="url(#m2)"/><path class="l" d="M950 192V217" marker-end="url(#m2)"/>
+<rect class="b" x="60" y="220" width="180" height="46" rx="8"/><text class="n" x="74" y="239">useDocSync</text><text class="d" x="74" y="256">autosave · draft · conflict</text>
+<rect class="b" x="260" y="220" width="180" height="46" rx="8"/><text class="n" x="274" y="239">Menus</text><text class="d" x="274" y="256">selection · table · slash</text>
+<rect class="h" x="460" y="220" width="180" height="46" rx="8"/><text class="n" x="474" y="239">Tiptap editor</text><text class="d" x="474" y="256">EditorContent</text>
+<rect class="b" x="660" y="220" width="180" height="46" rx="8"/><text class="n" x="674" y="239">HistoryView</text><text class="d" x="674" y="256">read-only, restore</text>
+<rect class="b" x="860" y="220" width="180" height="46" rx="8"/><text class="n" x="874" y="239">ShotEditor</text><text class="d" x="874" y="256">modal, saves a revision</text>
+
+<path class="l" d="M550 266V292M150 292H750"/>
+<path class="l" d="M150 292V317" marker-end="url(#m2)"/><path class="l" d="M350 292V317" marker-end="url(#m2)"/><path class="l" d="M550 292V317" marker-end="url(#m2)"/><path class="l" d="M750 292V317" marker-end="url(#m2)"/>
+<text class="k" x="60" y="286">extensions.ts</text>
+<rect class="b" x="60" y="320" width="180" height="46" rx="8"/><text class="n" x="74" y="339">StarterKit</text><text class="d" x="74" y="356">headings, lists, code</text>
+<rect class="b" x="260" y="320" width="180" height="46" rx="8"/><text class="n" x="274" y="339">Tables, tasks</text><text class="d" x="274" y="356">TableKit · TaskList</text>
+<rect class="b" x="460" y="320" width="180" height="46" rx="8"/><text class="n" x="474" y="339">Markdown</text><text class="d" x="474" y="356">md in/out, escape fix</text>
+<rect class="h" x="660" y="320" width="180" height="46" rx="8"/><text class="n" x="674" y="339">Shot node</text><text class="d" x="674" y="356">Image.extend, block</text>
+
+<path class="l" d="M750 366V391" marker-end="url(#m2)"/>
+<rect class="b" x="660" y="394" width="180" height="46" rx="8"/><text class="n" x="674" y="413">ShotNodeView</text><text class="d" x="674" y="430">preview + Edit image</text>
+<path class="l" d="M840 417H857" marker-end="url(#m2)"/>
+<rect class="b" x="860" y="394" width="180" height="46" rx="8"/><text class="n" x="874" y="413">ShotPreview</text><text class="d" x="874" y="430">baked img + SVG overlay</text>
+<path class="ld" d="M820 394V282H950V269" marker-end="url(#m2d)"/><text class="a" x="885" y="300" text-anchor="middle">onEdit opens it</text>
+
+<rect class="c" x="60" y="420" width="560" height="56" rx="8" style="stroke-dasharray:5 4"/><text class="n" x="76" y="443">lib/api.ts · lib/server-events.ts</text><text class="d" x="76" y="462">the only modules that talk to the server: fetch, uploads, imageMeta cache, one EventSource</text>
+</svg>
+</div>
+<figcaption><b>The component tree.</b> The <code>Shot</code> node renders through <code>ShotNodeView</code>. Its <em>Edit image</em> button calls <code>onEdit</code>, which makes DocScreen open <code>ShotEditor</code> as a modal. <code>HistoryView</code> reuses the same extensions in a read-only editor, so an old version looks exactly as it did.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="data">
+<div class="wrap">
+<h2>Markdown pins an exact image revision, so history and undo cover images too</h2>
+<p>Four tables and three folders. Nothing is updated in place except a document's current markdown and its <code>rev</code> counter.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 450" role="img" aria-label="Data model: documents has many versions; images has many image_revisions; markdown in documents and versions references an image revision by URL; image files live in data/images, baked sizes in data/cache and PDFs in data/exports.">
+<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="m3d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="b" x="40" y="30" width="250" height="170" rx="8"/><text class="n m" x="54" y="52">documents</text><line class="sep" x1="40" y1="62" x2="290" y2="62"/>
+<text class="d" x="54" y="82">id</text><text class="d" x="54" y="102">title</text><text class="o" x="54" y="122">markdown · the document</text><text class="d" x="54" y="142">rev · save guard</text><text class="d" x="54" y="162">created_at</text><text class="d" x="54" y="182">updated_at</text>
+<path class="l" d="M165 200V257" marker-end="url(#m3)"/><text class="a" x="175" y="234">1 → many</text>
+<rect class="b" x="40" y="260" width="250" height="170" rx="8"/><text class="n m" x="54" y="282">versions</text><line class="sep" x1="40" y1="292" x2="290" y2="292"/>
+<text class="d" x="54" y="312">id</text><text class="d" x="54" y="332">doc_id → documents</text><text class="d" x="54" y="352">kind: text · image · import · restore</text><text class="d" x="54" y="372">label</text><text class="o" x="54" y="392">markdown · snapshot</text><text class="d" x="54" y="412">created_at, ended_at</text>
+
+<rect class="b" x="420" y="30" width="250" height="170" rx="8"/><text class="n m" x="434" y="52">images</text><line class="sep" x1="420" y1="62" x2="670" y2="62"/>
+<text class="d" x="434" y="82">id</text><text class="d" x="434" y="102">name</text><text class="d" x="434" y="122">sha256 → file on disk</text><text class="d" x="434" y="142">ext, mime</text><text class="d" x="434" y="162">width, height</text><text class="d" x="434" y="182">created_at</text>
+<path class="l" d="M545 200V257" marker-end="url(#m3)"/><text class="a" x="555" y="234">1 → many</text>
+<rect class="h" x="420" y="260" width="250" height="150" rx="8"/><text class="n m" x="434" y="282">image_revisions</text><line class="sep" x1="420" y1="292" x2="670" y2="292"/>
+<text class="d" x="434" y="312">image_id → images</text><text class="o" x="434" y="332">rev</text><text class="d" x="434" y="352">edits: JSON, original px</text><text class="d" x="434" y="372">created_at</text><text class="d" x="434" y="392">key (image_id, rev)</text>
+
+<path class="ld" d="M290 118H355V388H290"/><path class="ld" d="M355 328H417" marker-end="url(#m3d)"/>
+<rect x="361" y="212" width="54" height="40" style="fill:var(--bg)"/><text class="a" x="364" y="228">pins</text><text class="a m" x="364" y="246">/r/:rev</text>
+
+<rect class="b" x="780" y="30" width="290" height="70" rx="8"/><text class="n m" x="794" y="55">data/images/&lt;sha256&gt;</text><text class="d" x="794" y="78">original bytes · never changed · deduped</text>
+<rect class="b" x="780" y="150" width="290" height="70" rx="8"/><text class="n m" x="794" y="175">data/cache/</text><text class="d" x="794" y="198">baked 1000 · 1600 · 2400 · full, per rev</text>
+<rect class="b" x="780" y="270" width="290" height="70" rx="8"/><text class="n m" x="794" y="295">data/exports/&lt;hash&gt;.pdf</text><text class="d" x="794" y="318">hash of renderer v + title + markdown</text>
+<path class="l" d="M670 118H725V65H777" marker-end="url(#m3)"/>
+<path class="ld" d="M670 352H740V185H777" marker-end="url(#m3d)"/><text class="a" x="748" y="250" transform="rotate(-90 748 250)" text-anchor="middle">rendered on demand</text>
+</svg>
+</div>
+<figcaption><b>What points at what.</b> Both the current markdown and every version snapshot contain links like <code>/api/images/img_abc/r/3</code>. So restoring a version brings back the exact image edits of that moment, and ⌘Z in the editor can step back across an image save. Edits are stored in original-image pixels. Crop is a window over the image, so <em>Reset crop</em> always works.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="saving">
+<div class="wrap">
+<h2>A save never overwrites: every PUT carries the revision it was based on</h2>
+<p>This is the status pill in the top bar as a state machine. Every unsaved change is also copied to <code>localStorage</code> as it happens, so a reload or a crash in any state keeps the work.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 310" role="img" aria-label="Save state machine: loading to saved; saved to saving after an edit and 700 ms; saving back to saved on 200; saving to offline on a network error and back when online; saving to conflict on 409 or another tab's save; conflict resolves by Keep mine back to saving or Load theirs back to saved.">
+<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="m4r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkr" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="b" x="30" y="122" width="150" height="56" rx="12"/><text class="n" x="105" y="146" text-anchor="middle">loading</text><text class="d m" x="105" y="164" text-anchor="middle">GET /docs/:id</text>
+<rect class="h" x="250" y="122" width="150" height="56" rx="12"/><text class="n" x="325" y="146" text-anchor="middle">saved</text><text class="d" x="325" y="164" text-anchor="middle">matches server rev</text>
+<rect class="b" x="520" y="122" width="150" height="56" rx="12"/><text class="n" x="595" y="146" text-anchor="middle">saving</text><text class="d" x="595" y="164" text-anchor="middle">PUT with baseRev</text>
+<rect class="b" x="840" y="30" width="220" height="56" rx="12"/><text class="n" x="950" y="54" text-anchor="middle">offline</text><text class="d" x="950" y="72" text-anchor="middle">draft kept locally, retrying</text>
+<rect class="rb" x="840" y="214" width="220" height="56" rx="12"/><text class="n" x="950" y="238" text-anchor="middle">conflict</text><text class="d" x="950" y="256" text-anchor="middle">banner: Keep mine / Load theirs</text>
+
+<path class="l" d="M180 150H247" marker-end="url(#m4)"/><text class="a" x="214" y="142" text-anchor="middle">loaded</text>
+<path class="l" d="M400 140H517" marker-end="url(#m4)"/><text class="a" x="459" y="132" text-anchor="middle">edit, then 700 ms</text>
+<path class="l" d="M520 162H403" marker-end="url(#m4)"/><text class="a" x="459" y="180" text-anchor="middle">200 · rev + 1</text>
+<path class="l" d="M670 140H900V89" marker-end="url(#m4)"/><text class="a" x="780" y="132" text-anchor="middle">network error</text>
+<path class="l" d="M840 58H620V119" marker-end="url(#m4)"/><text class="a" x="730" y="50" text-anchor="middle">back online · retry</text>
+<path class="lr" d="M670 164H900V211" marker-end="url(#m4r)"/><text class="ar" x="780" y="182" text-anchor="middle">409, or another tab saved</text>
+<path class="l" d="M840 250H620V181" marker-end="url(#m4)"/><text class="a" x="730" y="243" text-anchor="middle">Keep mine</text>
+<path class="l" d="M990 270V292H325V181" marker-end="url(#m4)"/><text class="a" x="560" y="286" text-anchor="middle">Load theirs</text>
+</svg>
+</div>
+<figcaption><b>How conflicts are caught.</b> The server compares <code>baseRev</code> with the document's current <code>rev</code>. If they differ it answers 409 with the current text and writes nothing. If another tab saves, this tab learns of it through the <code>doc-saved</code> event. With no unsaved edits it reloads quietly; otherwise it moves to conflict.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="shots">
+<div class="wrap">
+<h2>An image edit is a new revision, swapped into the document as one undo step</h2>
+<p>The screenshot editor works on the original pixels and a list of edits. Nothing leaves the browser until Save.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 460" role="img" aria-label="Sequence: the document opens the screenshot editor; it fetches the original and the saved edits; editing is local; Save posts a new revision and gets rev 3; the document swaps the image source to revision 3 as one undoable step and autosaves the markdown.">
+<defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="m5d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="h" x="60" y="20" width="220" height="44" rx="8"/><text class="n" x="170" y="47" text-anchor="middle">Document (Tiptap)</text>
+<rect class="h" x="440" y="20" width="220" height="44" rx="8"/><text class="n" x="550" y="47" text-anchor="middle">ShotEditor</text>
+<rect class="h" x="820" y="20" width="220" height="44" rx="8"/><text class="n" x="930" y="47" text-anchor="middle">Server</text>
+<path class="ld" d="M170 64V450M550 64V450M930 64V450"/>
+
+<path class="l" d="M170 100H547" marker-end="url(#m5)"/><text class="a" x="360" y="92" text-anchor="middle">Edit image · src /r/2</text>
+<path class="l" d="M550 140H927" marker-end="url(#m5)"/><text class="a m" x="740" y="132" text-anchor="middle">GET original + /r/2/meta</text>
+<path class="ld" d="M930 180H553" marker-end="url(#m5d)"/><text class="a" x="740" y="172" text-anchor="middle">pixels + saved edits</text>
+<path class="l" d="M550 210H600V236H553" marker-end="url(#m5)"/><text class="a" x="610" y="227">draw, move, undo/redo, all local</text>
+<path class="l" d="M550 280H927" marker-end="url(#m5)"/><text class="a m" x="740" y="272" text-anchor="middle">POST /images/:id/revisions {edits}</text>
+<path class="ld" d="M930 320H553" marker-end="url(#m5d)"/><text class="a" x="740" y="312" text-anchor="middle">{ rev: 3 }, a new immutable row</text>
+<path class="l" d="M550 360H173" marker-end="url(#m5)"/><text class="a" x="360" y="352" text-anchor="middle">onSaved(/r/3)</text>
+<path class="l" d="M170 380H220V404H173" marker-end="url(#m5)"/><text class="a" x="230" y="396">setNodeMarkup: one ⌘Z step</text>
+<path class="l" d="M170 436H927" marker-end="url(#m5)"/><text class="a m" x="740" y="428" text-anchor="middle">PUT /api/docs/:id · version kind "image"</text>
+</svg>
+</div>
+<figcaption><b>Why undo works across an image save.</b> The document only changes one attribute: the image's <code>src</code>, from <code>/r/2</code> to <code>/r/3</code>. ⌘Z restores the old <code>src</code>, and revision 2 still exists, so the old picture comes back.</figcaption>
+</figure>
+
+<h3>One function draws annotations on every surface</h3>
+<figure id="render">
+<div class="scroll">
+<svg viewBox="0 0 1100 360" role="img" aria-label="Rendering: original pixels and edits feed sharp on the server, which bakes blur and crop into pixels, and annotationSvgElements in packages/shared, which makes the vector layer; the editor, the document view and the PDF combine these.">
+<defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="b" x="30" y="40" width="220" height="56" rx="8"/><text class="n" x="44" y="63">original pixels</text><text class="d" x="44" y="82">never modified</text>
+<rect class="b" x="30" y="257" width="220" height="56" rx="8"/><text class="n" x="44" y="280">edits JSON</text><text class="d" x="44" y="299">shapes · blurs · crop</text>
+<rect class="b" x="330" y="110" width="260" height="76" rx="8"/><text class="n" x="344" y="133">sharp (server)</text><text class="d" x="344" y="152">blur a padded window → crop</text><text class="d" x="344" y="171">→ resize to 1000/1600/2400/full</text>
+<rect class="h" x="330" y="250" width="260" height="76" rx="8"/><text class="n m" x="344" y="273">annotationSvgElements()</text><text class="d" x="344" y="292">packages/shared · one function</text><text class="d" x="344" y="311">rect · ellipse · arrow · text</text>
+<rect class="b" x="700" y="30" width="370" height="76" rx="8"/><text class="n" x="714" y="53">Screenshot editor</text><text class="d" x="714" y="72">original + live SVG blur filter</text><text class="d" x="714" y="91">+ the shared vector layer, handles on top</text>
+<rect class="b" x="700" y="150" width="370" height="76" rx="8"/><text class="n" x="714" y="173">Document view</text><text class="d" x="714" y="192">baked &lt;img srcset&gt;</text><text class="d" x="714" y="211">+ SVG overlay with the same viewBox</text>
+<rect class="b" x="700" y="270" width="370" height="76" rx="8"/><text class="n" x="714" y="293">PDF</text><text class="d" x="714" y="312">full-resolution baked image in an mm frame</text><text class="d" x="714" y="331">+ inline SVG: vector, labels selectable</text>
+<path class="l" d="M250 58H697" marker-end="url(#m6)"/>
+<path class="l" d="M250 78H290V145H327" marker-end="url(#m6)"/>
+<path class="l" d="M250 270H300V165H327" marker-end="url(#m6)"/><text class="a" x="294" y="220" text-anchor="end">blur, crop</text>
+<path class="l" d="M250 290H327" marker-end="url(#m6)"/><text class="a" x="289" y="282" text-anchor="middle">shapes</text>
+<path class="l" d="M590 145H640V300H697" marker-end="url(#m6)"/><path class="l" d="M640 170H697" marker-end="url(#m6)"/><text class="a" x="615" y="137" text-anchor="middle">pixels</text>
+<path class="l" d="M590 288H670"/><path class="l" d="M670 85V320"/><path class="l" d="M670 85H697" marker-end="url(#m6)"/><path class="l" d="M670 205H697" marker-end="url(#m6)"/><path class="l" d="M670 320H697" marker-end="url(#m6)"/><text class="a" x="612" y="306" text-anchor="middle">vectors</text>
+</svg>
+</div>
+<figcaption><b>Why positions can't drift.</b> All three surfaces use one coordinate system: original pixels, with the SVG <code>viewBox</code> set to the crop rectangle. Blur is baked into real pixels on the server, so a redaction cannot be reversed from the document or the PDF. Shapes stay vectors, so they print sharp.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="export">
+<div class="wrap">
+<h2>Exports are queued, deduplicated by content hash and normalized to fixed bytes</h2>
+<p>The request returns at once. Progress arrives over SSE, and the same content always gives the same file.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 460" role="img" aria-label="PDF pipeline: POST creates a job and a content hash; if a PDF for the hash exists it is ready at once; otherwise the job is queued, the print HTML is built, Chrome prints it, pdf-lib normalizes it, it is written to exports and announced over SSE; if Chrome crashes the browser is relaunched once and the render retried. Job status goes queued, rendering, then ready or failed, and failed can be retried.">
+<defs><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="m7r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkr" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="b" x="30" y="40" width="190" height="60" rx="8"/><text class="n m" x="44" y="64">POST /exports</text><text class="d" x="44" y="84">returns a job at once</text>
+<rect class="b" x="270" y="40" width="230" height="60" rx="8"/><text class="n" x="284" y="64">key = sha256(…)</text><text class="d" x="284" y="84">renderer v · title · markdown</text>
+<polygon class="b" points="590,36 640,70 590,104 540,70"/><text class="n" x="590" y="75" text-anchor="middle" style="font-size:13px">cached?</text>
+<rect class="h" x="700" y="40" width="190" height="60" rx="8"/><text class="n" x="714" y="64">ready · cached</text><text class="d" x="714" y="84">same bytes as before</text>
+<path class="l" d="M220 70H267" marker-end="url(#m7)"/><path class="l" d="M500 70H537" marker-end="url(#m7)"/>
+<path class="l" d="M640 70H697" marker-end="url(#m7)"/><text class="a" x="668" y="62" text-anchor="middle">yes</text>
+<path class="l" d="M590 104V140H125V187" marker-end="url(#m7)"/><text class="a" x="598" y="126">no</text>
+
+<rect class="b" x="30" y="190" width="190" height="76" rx="8"/><text class="n" x="44" y="213">queue</text><text class="d" x="44" y="232">3 renders at a time</text><text class="d" x="44" y="251">same hash → one render</text>
+<rect class="b" x="250" y="190" width="200" height="76" rx="8"/><text class="n" x="264" y="213">print HTML</text><text class="d" x="264" y="232">marked · CSP · mm figures</text><text class="d m" x="264" y="251">/internal/print/:token</text>
+<rect class="b" x="480" y="190" width="190" height="76" rx="8"/><text class="n" x="494" y="213">Chrome page.pdf</text><text class="d" x="494" y="232">A4 · tagged · Geist</text><text class="d" x="494" y="251">one shared browser</text>
+<rect class="b" x="700" y="190" width="190" height="76" rx="8"/><text class="n" x="714" y="213">normalize</text><text class="d" x="714" y="232">pdf-lib: fixed dates, /ID</text><text class="d" x="714" y="251">no XMP, IDs renumbered</text>
+<rect class="h" x="920" y="190" width="160" height="76" rx="8"/><text class="n m" x="934" y="213" style="font-size:13px">exports/…pdf</text><text class="d" x="934" y="232">written once</text><text class="d" x="934" y="251">SSE: export ready</text>
+<path class="l" d="M220 228H247" marker-end="url(#m7)"/><path class="l" d="M450 228H477" marker-end="url(#m7)"/><path class="l" d="M670 228H697" marker-end="url(#m7)"/><path class="l" d="M890 228H917" marker-end="url(#m7)"/>
+
+<path class="lr" d="M545 266V317" marker-end="url(#m7r)"/><text class="ar" x="537" y="298" text-anchor="end">Chrome crashed</text>
+<rect class="rb" x="480" y="320" width="190" height="46" rx="8"/><text class="n" x="494" y="339">relaunch, retry once</text><text class="d" x="494" y="356">parallel retries share it</text>
+<path class="l" d="M605 320V269" marker-end="url(#m7)"/><text class="a" x="613" y="298">retry</text>
+
+<text class="k" x="30" y="356">job status</text>
+<rect class="b" x="30" y="375" width="100" height="26" rx="13"/><text class="d" x="80" y="392" text-anchor="middle">queued</text>
+<rect class="b" x="160" y="375" width="110" height="26" rx="13"/><text class="d" x="215" y="392" text-anchor="middle">rendering</text>
+<rect class="h" x="320" y="362" width="90" height="26" rx="13"/><text class="d" x="365" y="379" text-anchor="middle">ready</text>
+<rect class="rb" x="320" y="400" width="90" height="26" rx="13"/><text class="d" x="365" y="417" text-anchor="middle">failed</text>
+<path class="l" d="M130 388H157" marker-end="url(#m7)"/>
+<path class="l" d="M270 388H295V375H317" marker-end="url(#m7)"/><path class="l" d="M295 388V413H317" marker-end="url(#m7)"/>
+<path class="l" d="M410 413H440V440H80V404" marker-end="url(#m7)"/><text class="a" x="260" y="455" text-anchor="middle">Retry button</text>
+</svg>
+</div>
+<figcaption><b>Why the bytes are stable.</b> The print page can load only from this server: a CSP blocks the network, and fonts are local. pdf-lib then rewrites everything Chrome varies per run: dates, the document <code>/ID</code>, the XMP block, and the structure-element IDs. Chrome takes those IDs from a counter shared across everything it renders at once. Result: 12 simultaneous exports match the single-export bytes.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="pages">
+<div class="wrap">
+<h2>CSS keeps screenshots whole and headings with their content</h2>
+<p>There is no hand-written page splitter. The print HTML sizes every figure in millimetres and lets Chrome's print engine apply a few break rules.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1100 410" role="img" aria-label="Two A4 pages: on page one a heading would land at the bottom with no room for its block, so it moves to page two together with its tall screenshot, which is scaled to fit inside 170 by 217 millimetres rather than sliced.">
+<defs><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="pg" x="150" y="30" width="252" height="356" rx="3"/>
+<rect class="ink" x="174" y="58" width="140" height="12" rx="2"/>
+<rect class="tx" x="174" y="82" width="204" height="5" rx="2"/><rect class="tx" x="174" y="94" width="196" height="5" rx="2"/><rect class="tx" x="174" y="106" width="150" height="5" rx="2"/>
+<rect class="fig" x="174" y="124" width="204" height="118" rx="2"/><rect class="tx" x="174" y="124" width="204" height="12"/><text class="d" x="276" y="192" text-anchor="middle">screenshot, kept whole</text>
+<rect class="tx" x="174" y="258" width="204" height="5" rx="2"/><rect class="tx" x="174" y="270" width="180" height="5" rx="2"/><rect class="tx" x="174" y="282" width="120" height="5" rx="2"/>
+<rect class="ghost" x="174" y="314" width="140" height="12" rx="2"/><text class="ar" x="174" y="346">no room for its block</text>
+<text class="a" x="174" y="376">Doc title</text><text class="a" x="378" y="376" text-anchor="end">1 / 2</text>
+<path class="ld" d="M162 30V52M150 300H174"/><text class="a" x="142" y="46" text-anchor="end">18 mm</text><text class="a" x="142" y="304" text-anchor="end">20 mm</text>
+
+<rect class="pg" x="600" y="30" width="252" height="356" rx="3"/>
+<rect class="ol" x="624" y="58" width="140" height="12" rx="2"/>
+<rect class="fig" x="651" y="80" width="150" height="268" rx="2"/><rect class="tx" x="651" y="80" width="150" height="10"/><text class="d" x="726" y="210" text-anchor="middle">tall capture,</text><text class="d" x="726" y="227" text-anchor="middle">scaled, not sliced</text>
+<text class="a" x="624" y="376">Doc title</text><text class="a" x="828" y="376" text-anchor="end">2 / 2</text>
+
+<path class="l" d="M316 320C470 320 460 64 620 64" marker-end="url(#m8)"/><text class="a" x="478" y="196">heading moves</text><text class="a" x="478" y="212">with its block</text>
+<path class="ld" d="M766 64H876"/><text class="a" x="882" y="68">kept with the next block</text>
+<path class="ld" d="M803 214H876"/><text class="a" x="882" y="210">max 170 × 217 mm,</text><text class="a" x="882" y="226">fits under a heading</text>
+<path class="ld" d="M832 372H876"/><text class="a" x="882" y="376">title · page / total</text>
+</svg>
+</div>
+<figcaption><b>The rules.</b> <code>figure</code> has <code>break-inside: avoid</code>. A heading and the block after it share one <code>.keep</code> group. Figures are capped at 170 × 217 mm, so a figure always fits on a page with its heading. A table's <code>thead</code> repeats on each page, and its rows never split.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="api">
+<div class="wrap">
+<h2>Twenty-one routes: routes/ maps them, controllers/ handles them</h2>
+<p>JSON in and out, except uploads (multipart) and files. <code>/internal/print</code> answers only requests from the same machine.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Method</th><th>Path</th><th>What it does</th></tr></thead>
+<tbody id="routes"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">ShotDocs · Node 24, Express 5, node:sqlite, sharp, puppeteer, pdf-lib · React 19, Vite 8, Tiptap 3. The diagrams were drawn from the code in <code>apps/</code> and <code>packages/shared</code>.</div></footer>
+
+<script>
+{
+const routes=[
+['GET','/api/docs','List documents, with image counts'],
+['POST','/api/docs','Create a document'],
+['GET','/api/docs/:id','Read one document and its rev'],
+['PUT','/api/docs/:id','Save {markdown, baseRev, clientId}; 409 with the current text if rev moved'],
+['DELETE','/api/docs/:id','Delete a document and its versions'],
+['GET','/api/docs/:id/versions','Version list for History'],
+['GET','/api/docs/:id/versions/:vid','One version’s markdown'],
+['POST','/api/docs/:id/versions/:vid/restore','Restore as a new version'],
+['POST','/api/images','Upload (multipart “file”); EXIF-rotated, stored by sha256, rev 1'],
+['GET','/api/images/:id/original','Original bytes, for the screenshot editor'],
+['GET','/api/images/:id/r/:rev/meta','Size, edits and revision info'],
+['GET','/api/images/:id/r/:rev/base?w=','Baked blur + crop, width snapped to 1000/1600/2400/full'],
+['GET','/api/images/:id/r/:rev','Flattened image with annotations burned in, so the markdown works outside ShotDocs'],
+['POST','/api/images/:id/revisions','Save {edits} as a new revision'],
+['POST','/api/import','Multipart markdown + images; links matched by path, then name'],
+['POST','/api/docs/:id/exports','Start an export {markdown?, force?}; returns the job'],
+['GET','/api/exports','Recent export jobs'],
+['POST','/api/exports/:id/retry','Retry a failed job'],
+['GET','/api/exports/:id/download','The PDF (?inline=1 to open in a tab)'],
+['GET','/api/events','SSE stream: docs, doc-saved, export'],
+['GET','/internal/print/:token','Print HTML for Chrome, same machine only']
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('routes').innerHTML=routes.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "shotdocs",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "npm install --no-audit --no-fund --loglevel=error && npm run build && npm run serve",
+    "build": "npm run build -w @shotdocs/web",
+    "serve": "node --env-file-if-exists=apps/server/.env apps/server/src/index.ts",
+    "dev": "concurrently -k -n server,web -c green,blue \"node --watch --env-file-if-exists=apps/server/.env apps/server/src/index.ts\" \"npm run dev -w @shotdocs/web\"",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web",
+    "verify": "node scripts/verify-pdf.ts",
+    "format": "npm run format -w @shotdocs/server"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "pdfjs-dist": "^6.5.438",
+    "typescript": "^7.0.2"
+  }
+}
